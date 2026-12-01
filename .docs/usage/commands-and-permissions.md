@@ -44,18 +44,18 @@ Description: lists all worlds contained inside a specified data source. Note tha
 
 ### /swm importworld
 Permission required: `swm.importworld`<br>
-Usage: `/swm import <path-to-world> <data-source> [new-world-name]`<br>
+Usage: `/swm importworld <path-to-world> <data-source> [new-world-name]` (alias: `/swm import`)<br>
 Since version: 1.1.0.<br>
-Description: converts a world into the SRF and stores it inside the provided data source. You can check out [this page](https://github.com/Grinderwolf/Slime-World-Manager/wiki/Converting-traditional-worlds-into-the-SRF) for more information on how to use this command.
+Description: converts a world into the SRF and stores it inside the provided data source. Supports nested sub-folder names (e.g., `bedwars/solo/map1`). You can check out [this page](../config/convert-world-to-srf.md) for more information on how to use this command.
 
 ### /swm load
 Permission required: `swm.loadworld`<br>
 Usage: `/swm load <world>`<br>
-Description: Loads a world from the config file. Remember to configure the world after converting it to the SRF. More on that [here](https://github.com/Grinderwolf/Slime-World-Manager/wiki/Configuring-worlds).
+Description: Loads a world from the config file. Remember to configure the world after converting it to the SRF. More on that [here](../config/configure-world.md).
 
 ### /swm loadtemplate
 Permission required: `swm.loadworld.template`<br>
-Usage: `/swm load-template <template-world> <world>`<br>
+Usage: `/swm loadtemplate <template-world> <world>`<br>
 Since version: 2.0.0.<br>
 Description: Creates a clone of the provided template world. This can be used to create many copies of the same world. 
 
@@ -75,7 +75,7 @@ Description: Creates an empty world and stores it in the provided data source. T
 
 ### /swm unloadworld
 Permission required: `swm.unloadworld`<br>
-Usage: `/swm unload <world>`<br>
+Usage: `/swm unloadworld <world>`<br>
 Description: Unloads a world from the server.
 
 ### /swm unlockworld

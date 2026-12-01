@@ -14,7 +14,18 @@ worlds:
         worldType: default
 ```
 
-Then, save it and reload it by using the /swm reload command. You're good to go!
+Then, save it and reload it by using the `/swm reloadconfig` command. You're good to go!
+
+## Nested sub-folders
+World names can use `/` separators to organize worlds into arbitrarily nested sub-folders (for example, `bedwars/solo/map1` or `skywars/teams/ranked/map2`):
+```yaml
+worlds:
+    bedwars/solo/map1:
+        source: file
+        loadOnStartup: false
+        readOnly: true
+```
+When using the `file` data source, CSWM resolves these relative to your configured `slime_worlds` directory (creating parent directories automatically when saving or importing, and discovering nested worlds recursively in `/swm dslist`). Path traversal (such as `..` or absolute paths) is rejected.
 
 ## Config options
 #### `source`

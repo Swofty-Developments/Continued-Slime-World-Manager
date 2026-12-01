@@ -10,6 +10,9 @@ Correct, this is at the core of this continuations design. For versions 1.17 and
 #### Can I load worlds from Grinderwolf's Slime World Manager?
 Yes. CSWM loads `.slime` files written by Slime World Manager 1.x and 2.x (Slime Format v1 to v9) and rewrites them as `.swofty` files in the current format on their next save. The original `.slime` file is left untouched. Worlds saved from Minecraft 1.13 or newer cannot be loaded on 1.8.8.
 
+#### Can I organize worlds into sub-folders?
+Yes. World names can use arbitrarily nested relative sub-folder paths separated by `/` (for example, `bedwars/solo/map1` or `skywars/teams/ranked/map2`) across the `file` data source, `worlds.yml`, commands, and API. Parent directories are created automatically on save/import and discovered recursively when listing worlds.
+
 #### Releases
 
 Releases are auto deployed on push onto the GitHub releases page which can be found [here](https://github.com/Swofty-Developments/Continued-Slime-World-Manager/releases). Updates are also periodically sent within my discord server located at [discord.gg/paper](discord.gg/paper).
