@@ -101,6 +101,8 @@ public class subCommand_migrate extends SWMCommand implements CommandCooldown {
                 sender.send(Logging.COMMAND_PREFIX + ChatColor.RED + "Data source " + newSource + " already contains a world named " + worldName + "!");
             } catch (UnknownWorldException ex) {
                 sender.send(Logging.COMMAND_PREFIX + ChatColor.RED + "Can't find world " + worldName + " in data source " + currentSource + ".");
+            } catch (IllegalArgumentException ex) {
+                sender.send(Logging.COMMAND_PREFIX + ChatColor.RED + "Failed to migrate world " + worldName + ": " + ex.getMessage());
             } finally {
                 SWMCommand.getWorldsInUse().remove(worldName);
             }

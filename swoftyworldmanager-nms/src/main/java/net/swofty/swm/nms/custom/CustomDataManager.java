@@ -40,6 +40,10 @@ public class CustomDataManager extends WorldNBTStorage {
     private final CustomChunkLoader chunkLoader;
     private WorldData worldData;
 
+    private static String safeTempName(SlimeWorld world) {
+        return world.getName().replace('/', '_').replace('\\', '_');
+    }
+
     // When unloading a world, Spigot tries to remove the region file from its cache.
     // To do so, it casts the world's IDataManager to a WorldNBTStorage, to be able
     // to use the getDirectory() method. Thanks to this, we have to create a custom
@@ -47,18 +51,20 @@ public class CustomDataManager extends WorldNBTStorage {
     //
     // Thanks Spigot!
     public CustomDataManager(SlimeWorld world) {
-        super(new File("temp_" + world.getName()), world.getName(), true);
+        super(new File("temp_" + safeTempName(world)), safeTempName(world), true);
 
         // The WorldNBTStorage automatically creates some files inside the base dir, so we have to delete them
         // (Thanks again Spigot)
 
         // Can't just access the baseDir field inside WorldNBTStorage cause it's private :P
-        File baseDir = new File("temp_" + world.getName(), world.getName());
+        String safeName = safeTempName(world);
+        File tempRoot = new File("temp_" + safeName);
+        File baseDir = new File(tempRoot, safeName);
         new File(baseDir, "session.lock").delete();
         new File(baseDir, "data").delete();
 
         baseDir.delete();
-        baseDir.getParentFile().delete();
+        tempRoot.delete();
 
         this.world = world;
         this.chunkLoader = new CustomChunkLoader((CraftSlimeWorld) world);

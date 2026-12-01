@@ -111,6 +111,8 @@ public class subCommand_create extends SWMCommand {
             } catch (WorldAlreadyExistsException ex) {
                 sender.send(Logging.COMMAND_PREFIX + ChatColor.RED + "Failed to create world " + worldName +
                         ": world already exists (using data source '" + dataSource + "').");
+            } catch (IllegalArgumentException ex) {
+                sender.send(Logging.COMMAND_PREFIX + ChatColor.RED + "Failed to create world " + worldName + ": " + ex.getMessage());
             } catch (IOException ex) {
                 if (!(sender.getSender() instanceof ConsoleCommandSender)) {
                     sender.send(Logging.COMMAND_PREFIX + ChatColor.RED + "Failed to create world " + worldName

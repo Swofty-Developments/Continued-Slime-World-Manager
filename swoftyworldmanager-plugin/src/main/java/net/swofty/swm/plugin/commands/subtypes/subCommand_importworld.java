@@ -26,7 +26,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-@CommandParameters(description = "Imports a world into SWM saves it", inGameOnly = false, permission = "swm.importworld")
+@CommandParameters(description = "Imports a world into SWM saves it", inGameOnly = false, permission = "swm.importworld", aliases = "import")
 public class subCommand_importworld extends SWMCommand {
 
     private final Cache<String, String[]> importCache = CacheBuilder.newBuilder().expireAfterWrite(1, TimeUnit.MINUTES).build();
@@ -79,6 +79,8 @@ public class subCommand_importworld extends SWMCommand {
                     } catch (WorldTooBigException ex) {
                         sender.send(Logging.COMMAND_PREFIX + ChatColor.RED + "Hey! Didn't you just read the warning? The Slime Format isn't meant for big worlds." +
                                 " The world you provided just breaks everything. Please, trim it by using the MCEdit tool and try again.");
+                    } catch (IllegalArgumentException ex) {
+                        sender.send(Logging.COMMAND_PREFIX + ChatColor.RED + "Failed to import world " + worldName + ": " + ex.getMessage());
                     } catch (IOException ex) {
                         if (!(sender.getSender() instanceof ConsoleCommandSender)) {
                             sender.send(Logging.COMMAND_PREFIX + ChatColor.RED + "Failed to import world " + worldName

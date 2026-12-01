@@ -7,26 +7,27 @@ import net.swofty.swm.plugin.log.Logging;
 
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FilenameFilter;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.NotDirectoryException;
-import java.util.Arrays;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class FileLoader implements SlimeLoader {
 
     private static final String EXTENSION = ".swofty";
     private static final String LEGACY_EXTENSION = ".slime";
-    private static final FilenameFilter WORLD_FILE_FILTER = (dir, name) -> name.endsWith(EXTENSION) || name.endsWith(LEGACY_EXTENSION);
 
     private final Map<String, RandomAccessFile> worldFiles = new HashMap<>();
     private final Set<String> legacyWorlds = new HashSet<>();
@@ -98,24 +99,112 @@ public class FileLoader implements SlimeLoader {
         return serializedWorld;
     }
 
-    private File findWorldFile(String worldName) {
-        File worldFile = new File(worldDir, worldName + EXTENSION);
+    static String validateWorldName(String worldName) {
+        if (worldName == null || worldName.isEmpty()) {
+            throw new IllegalArgumentException("World name cannot be null or empty.");
+        }
 
-        if (worldFile.exists()) {
+        if (worldName.indexOf('\0') >= 0 || worldName.indexOf('\\') >= 0) {
+            throw new IllegalArgumentException("Invalid world name '" + worldName + "'.");
+        }
+
+        if (worldName.startsWith("/") || worldName.endsWith("/")) {
+            throw new IllegalArgumentException("Invalid world name '" + worldName + "'.");
+        }
+
+        String[] segments = worldName.split("/", -1);
+
+        for (String segment : segments) {
+            if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)) {
+                throw new IllegalArgumentException("Invalid world name '" + worldName + "'.");
+            }
+        }
+
+        return worldName;
+    }
+
+    private File resolveWorldFile(String worldName, String extension) {
+        validateWorldName(worldName);
+
+        Path root = worldDir.toPath().toAbsolutePath().normalize();
+        Path resolved;
+
+        try {
+            resolved = root.resolve(worldName + extension).normalize();
+        } catch (InvalidPathException ex) {
+            throw new IllegalArgumentException("Invalid world name '" + worldName + "'.", ex);
+        }
+
+        if (!resolved.startsWith(root) || resolved.equals(root)) {
+            throw new IllegalArgumentException("World path escapes worlds directory: " + worldName);
+        }
+
+        return resolved.toFile();
+    }
+
+    private File findWorldFile(String worldName) {
+        File worldFile = resolveWorldFile(worldName, EXTENSION);
+
+        if (worldFile.isFile()) {
             return worldFile;
         }
 
-        File legacyFile = new File(worldDir, worldName + LEGACY_EXTENSION);
+        File legacyFile = resolveWorldFile(worldName, LEGACY_EXTENSION);
 
-        return legacyFile.exists() ? legacyFile : null;
+        return legacyFile.isFile() ? legacyFile : null;
     }
 
     private static boolean isLegacy(File worldFile) {
         return worldFile.getName().endsWith(LEGACY_EXTENSION);
     }
 
+    private static boolean hasWorldExtension(String path) {
+        return path.endsWith(EXTENSION) || path.endsWith(LEGACY_EXTENSION);
+    }
+
+    private static String toWorldPath(Path relativePath) {
+        StringBuilder sb = new StringBuilder();
+
+        for (int i = 0; i < relativePath.getNameCount(); i++) {
+            if (i > 0) {
+                sb.append('/');
+            }
+
+            sb.append(relativePath.getName(i).toString());
+        }
+
+        return sb.toString();
+    }
+
     private static String stripExtension(String fileName) {
         return fileName.substring(0, fileName.lastIndexOf('.'));
+    }
+
+    private static void ensureParentDirectory(File file) throws IOException {
+        File parent = file.getParentFile();
+
+        if (parent != null) {
+            Files.createDirectories(parent.toPath());
+        }
+    }
+
+    private void cleanupEmptyParentDirectories(File dir) {
+        Path root = worldDir.toPath().toAbsolutePath().normalize();
+        File current = dir;
+
+        while (current != null) {
+            Path currentPath = current.toPath().toAbsolutePath().normalize();
+
+            if (!currentPath.startsWith(root) || currentPath.equals(root)) {
+                break;
+            }
+
+            if (!current.delete()) {
+                break;
+            }
+
+            current = current.getParentFile();
+        }
     }
 
     @Override
@@ -124,31 +213,43 @@ public class FileLoader implements SlimeLoader {
     }
 
     @Override
-    public List<String> listWorlds() throws NotDirectoryException {
-        String[] worlds = worldDir.list(WORLD_FILE_FILTER);
-
-        if(worlds == null) {
+    public List<String> listWorlds() throws IOException {
+        if (!worldDir.isDirectory()) {
             throw new NotDirectoryException(worldDir.getPath());
         }
 
-        return Arrays.stream(worlds).map(FileLoader::stripExtension).distinct().collect(Collectors.toList());
+        Path root = worldDir.toPath();
+
+        try (Stream<Path> walk = Files.walk(root)) {
+            return walk
+                    .filter(Files::isRegularFile)
+                    .map(root::relativize)
+                    .map(FileLoader::toWorldPath)
+                    .filter(FileLoader::hasWorldExtension)
+                    .map(FileLoader::stripExtension)
+                    .distinct()
+                    .collect(Collectors.toList());
+        }
     }
 
     @Override
     public void saveWorld(String worldName, byte[] serializedWorld, boolean lock) throws IOException {
+        File targetFile = resolveWorldFile(worldName, EXTENSION);
         RandomAccessFile worldFile = worldFiles.get(worldName);
         boolean tracked = worldFile != null;
 
         if (tracked && legacyWorlds.remove(worldName)) {
             // The world was loaded from a legacy file, which is left untouched. Move the lock over to the new file.
             worldFile.close();
-            worldFile = new RandomAccessFile(new File(worldDir, worldName + EXTENSION), "rw");
+            ensureParentDirectory(targetFile);
+            worldFile = new RandomAccessFile(targetFile, "rw");
             tryLock(worldFile);
             worldFiles.put(worldName, worldFile);
         }
 
         if (!tracked) {
-            worldFile = new RandomAccessFile(new File(worldDir, worldName + EXTENSION), "rw");
+            ensureParentDirectory(targetFile);
+            worldFile = new RandomAccessFile(targetFile, "rw");
         }
 
         worldFile.seek(0);
@@ -231,12 +332,27 @@ public class FileLoader implements SlimeLoader {
 
     @Override
     public void deleteWorld(String worldName) throws UnknownWorldException {
-        if (!worldExists(worldName)) {
+        File currentFile = resolveWorldFile(worldName, EXTENSION);
+        File legacyFile = resolveWorldFile(worldName, LEGACY_EXTENSION);
+
+        if (!currentFile.isFile() && !legacyFile.isFile()) {
             throw new UnknownWorldException(worldName);
         }
 
-        new File(worldDir, worldName + EXTENSION).delete();
-        new File(worldDir, worldName + LEGACY_EXTENSION).delete();
+        RandomAccessFile openFile = worldFiles.remove(worldName);
+        legacyWorlds.remove(worldName);
+
+        if (openFile != null) {
+            try {
+                openFile.close();
+            } catch (IOException ignored) {
+
+            }
+        }
+
+        currentFile.delete();
+        legacyFile.delete();
+        cleanupEmptyParentDirectories(currentFile.getParentFile());
     }
 
     @Override

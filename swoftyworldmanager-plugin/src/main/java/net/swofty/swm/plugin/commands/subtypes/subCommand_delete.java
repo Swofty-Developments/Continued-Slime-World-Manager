@@ -113,6 +113,8 @@ public class subCommand_delete extends SWMCommand {
                         ex.printStackTrace();
                     } catch (UnknownWorldException ex) {
                         sender.send(Logging.COMMAND_PREFIX + ChatColor.RED + "Data source " + source + " does not contain any world called " + worldName + ".");
+                    } catch (IllegalArgumentException ex) {
+                        sender.send(Logging.COMMAND_PREFIX + ChatColor.RED + "Failed to delete world " + worldName + ": " + ex.getMessage());
                     } finally {
                         SWMCommand.getWorldsInUse().remove(worldName);
                     }
